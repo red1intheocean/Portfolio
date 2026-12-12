@@ -225,12 +225,12 @@
   <div class="container">
     <p class="section-label">now_playing</p>
 
-    <div class="lastfm-widget" role="region" aria-label="Top albums from Last.fm">
+    <div class="lastfm-widget" role="region" aria-label="Top albums from ListenBrainz">
       <div class="lastfm-header">
         <span class="lastfm-pulse" aria-hidden="true"></span>
         <span class="lastfm-header-text">Top Albums · Last 12 Months</span>
-        <a href="https://www.last.fm/user/LongLiveRed1" class="lastfm-profile" target="_blank" rel="noopener">
-          LongLiveRed1 ↗
+        <a href="https://listenbrainz.org/user/red1intheocean/" class="lastfm-profile" target="_blank" rel="noopener">
+          red1intheocean ↗
         </a>
       </div>
       <p class="lastfm-desc">What's been on my rotation lately.</p>
@@ -247,63 +247,50 @@
   var container = document.getElementById('lastfm-list');
   if (!container) return;
 
-  var API_KEY = '135304edcb91521af24584a4f31d73c9';
-  var url = 'https://ws.audioscrobbler.com/2.0/?method=user.gettopalbums'
-    + '&user=LongLiveRed1&period=12month&limit=5&format=json'
-    + '&api_key=' + API_KEY;
+  var url = 'https://api.listenbrainz.org/1/stats/user/red1intheocean/releases?range=year&count=5';
 
   fetch(url)
     .then(function (res) {
-      if (!res.ok) throw new Error('Last.fm API error');
+      if (res.status === 204) throw new Error('stats_unavailable');
+      if (!res.ok) throw new Error('api_error');
       return res.json();
     })
     .then(function (data) {
-      var albums = (data.topalbums && data.topalbums.album) || [];
-      if (albums.length === 0) {
-        container.innerHTML = '<div class="lastfm-empty">No data available.</div>';
-        return;
-      }
+      var releases = (data.payload && data.payload.releases) || [];
+      if (releases.length === 0) throw new Error('stats_unavailable');
 
       var html = '';
-      albums.forEach(function (a, i) {
-        var img = '';
-        if (a.image) {
-          for (var j = 0; j < a.image.length; j++) {
-            if (a.image[j].size === 'extralarge' && a.image[j]['#text']) {
-              img = a.image[j]['#text'];
-              break;
-            }
-          }
-          if (!img) {
-            for (var k = 0; k < a.image.length; k++) {
-              if (a.image[k].size === 'large' && a.image[k]['#text']) {
-                img = a.image[k]['#text'];
-                break;
-              }
-            }
-          }
-        }
+      releases.forEach(function (r, i) {
+        var mbid = r.release_mbid || '';
+        var coverUrl = mbid
+          ? 'https://coverartarchive.org/release/' + mbid + '/front-250'
+          : '';
+        var lbUrl = 'https://listenbrainz.org/user/red1intheocean/';
 
-        html += '<a href="' + a.url + '" class="lastfm-card" target="_blank" rel="noopener">';
+        html += '<a href="' + lbUrl + '" class="lastfm-card" target="_blank" rel="noopener">';
         html += '<div class="lastfm-cover-wrap">';
-        if (img) {
-          html += '<img class="lastfm-cover" src="' + img + '" alt="' + a.name + ' cover" loading="lazy">';
+        if (coverUrl) {
+          html += '<img class="lastfm-cover" src="' + coverUrl + '" alt="' + r.release_name + ' cover" loading="lazy" onerror="this.parentNode.innerHTML=\'<div class=\\"lastfm-cover lastfm-cover--placeholder\\"><span>' + String(i + 1).padStart(2, '0') + '</span></div>\'">';
         } else {
           html += '<div class="lastfm-cover lastfm-cover--placeholder"><span>' + String(i + 1).padStart(2, '0') + '</span></div>';
         }
         html += '<span class="lastfm-rank-badge">#' + (i + 1) + '</span>';
         html += '</div>';
         html += '<div class="lastfm-card-info">';
-        html += '<span class="lastfm-album">' + a.name + '</span>';
-        html += '<span class="lastfm-artist">' + (a.artist ? a.artist.name : 'Unknown') + '</span>';
-        html += '<span class="lastfm-plays">' + a.playcount + ' plays</span>';
+        html += '<span class="lastfm-album">' + r.release_name + '</span>';
+        html += '<span class="lastfm-artist">' + (r.artist_name || 'Unknown') + '</span>';
+        html += '<span class="lastfm-plays">' + r.listen_count + ' plays</span>';
         html += '</div>';
         html += '</a>';
       });
       container.innerHTML = html;
     })
-    .catch(function () {
-      container.innerHTML = '<div class="lastfm-empty">Could not load albums.</div>';
+    .catch(function (err) {
+      if (err.message === 'stats_unavailable') {
+        container.innerHTML = '<div class="lastfm-empty">stats syncing — check back soon.</div>';
+      } else {
+        container.innerHTML = '<div class="lastfm-empty">could not load albums.</div>';
+      }
     });
 })();
 </script>
